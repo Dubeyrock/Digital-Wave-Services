@@ -31,7 +31,7 @@ export default function PrivacyPolicyPage() {
         <h2>3. Service providers and sharing</h2>
         <p>We do not sell personal information. We share only the information needed with providers that help us operate the website and services, including:</p>
         <ul>
-          <li><strong>Payment gateways:</strong> Razorpay, Cashfree, or Stripe, when enabled, to create orders and process payments. Checkout is hosted by the selected provider. Payment card and bank details are entered with the payment provider; Digital Wave Services does not store them.</li>
+          <li><strong>Payment gateways:</strong> Razorpay or Stripe, when enabled, to create orders and process payments. Checkout is hosted by the selected provider. Payment card and bank details are entered with the payment provider; Digital Wave Services does not store them.</li>
           <li><strong>Database hosting:</strong> Supabase stores submitted enquiries and the minimum order and payment-status details needed to manage payments and receipts.</li>
           <li><strong>Email delivery:</strong> Resend, when configured, to deliver enquiries and payment receipts.</li>
           <li><strong>AI chat:</strong> if we enable an AI provider, the message and recent chat context may be sent to the configured provider (OpenAI or Google Gemini) to generate a reply. Do not send sensitive or payment information to the chatbot.</li>

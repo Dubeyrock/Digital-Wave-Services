@@ -121,9 +121,7 @@ export async function createPaymentReceiptPdf(receipt: PaymentReceipt) {
 
   const providerName = receipt.provider === "razorpay"
     ? "Razorpay"
-    : receipt.provider === "cashfree"
-      ? "Cashfree"
-      : "Stripe";
+    : "Stripe";
   drawField("Payment provider", providerName);
   drawField("Order reference", receipt.orderId);
   drawField("Payment reference", receipt.paymentReference);

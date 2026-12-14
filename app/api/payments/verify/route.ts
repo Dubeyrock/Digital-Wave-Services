@@ -61,13 +61,13 @@ export async function POST(request: Request) {
   }
 
   const { provider, orderId, paymentId, signature } = input;
-  if (provider !== "razorpay" && provider !== "cashfree" && provider !== "stripe") {
+  if (provider !== "razorpay" && provider !== "stripe") {
     return NextResponse.json({ message: "Unsupported payment provider." }, { status: 400 });
   }
   const validOrderId = typeof orderId === "string" && (
     provider === "stripe"
       ? /^cs_(?:test|live)_[A-Za-z0-9]+$/.test(orderId)
-      : /^order_[A-Za-z0-9]+$/.test(orderId) || /^ns_[a-f0-9]{24}$/.test(orderId)
+      : /^order_[A-Za-z0-9]+$/.test(orderId)
   );
   if (!validOrderId) return NextResponse.json({ message: "Invalid payment order." }, { status: 400 });
 
@@ -208,69 +208,6 @@ export async function POST(request: Request) {
       ],
       amount: expectedAmount,
       description: order.notes?.description,
-    }, database);
-  }
-
-  if (provider === "cashfree") {
-    if (process.env.PAYMENT_PROVIDER?.toLowerCase() !== "cashfree" || !process.env.CASHFREE_CLIENT_ID || !process.env.CASHFREE_CLIENT_SECRET) {
-      return NextResponse.json({ message: "Payment verification is not configured." }, { status: 503 });
-    }
-    const environment = process.env.CASHFREE_ENV === "production" ? "production" : "sandbox";
-    const baseUrl = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
-    const orderResponse = await fetch(`${baseUrl}/orders/${encodeURIComponent(orderId)}`, {
-      headers: {
-        "x-api-version": "2023-08-01",
-        "x-client-id": process.env.CASHFREE_CLIENT_ID,
-        "x-client-secret": process.env.CASHFREE_CLIENT_SECRET,
-      },
-    });
-    if (!orderResponse.ok) {
-      console.error("Cashfree order lookup failed", { status: orderResponse.status });
-      return NextResponse.json({ message: "The payment provider could not confirm this payment." }, { status: 502 });
-    }
-    const order = (await orderResponse.json()) as {
-      order_status?: string;
-      order_amount?: number;
-      order_currency?: string;
-      order_note?: string;
-      customer_details?: { customer_name?: string; customer_email?: string };
-      order_tags?: { package_id?: string; package_category?: string; monthly_ad_budget_usd?: string; description?: string };
-    };
-    const taggedPackage = checkoutPackages.find((plan) => plan.id === order.order_tags?.package_id);
-    const legacyPackageName = order.order_note?.replace(/ digital growth package$/, "");
-    const expectedPackage = taggedPackage ?? checkoutPackages.find((plan) =>
-      plan.category === "SEO" && plan.name === legacyPackageName
-    );
-    const expectedAmount = expectedPackage
-      ? getExpectedAmount(expectedPackage, order.order_tags?.monthly_ad_budget_usd)
-      : undefined;
-    if (
-      !expectedPackage ||
-      (order.order_tags?.package_category !== undefined && order.order_tags.package_category !== expectedPackage.category) ||
-      expectedAmount === undefined ||
-      order.order_status !== "PAID" ||
-      order.order_currency !== paymentCurrency ||
-      order.order_amount !== expectedAmount
-    ) {
-      return NextResponse.json({ message: "This payment has not been confirmed." }, { status: 400 });
-    }
-    const saved = await markPaymentPaid(database, { provider, orderId });
-    if (!saved) {
-      return NextResponse.json({ message: "Your payment was confirmed, but we could not save its record. Please contact our team before retrying." }, { status: 503 });
-    }
-    return verifiedPaymentResponse({
-      provider: "cashfree",
-      orderId,
-      paymentReference: orderId,
-      email: order.customer_details?.customer_email ?? "",
-      customerName: order.customer_details?.customer_name,
-      packageName: `${expectedPackage.category} ${expectedPackage.name}`,
-      packageFeatures: [
-        ...expectedPackage.features,
-        ...(expectedPackage.category === "Google Ads / PPC" ? ["Advertising spend is not included in the management fee."] : []),
-      ],
-      amount: expectedAmount,
-      description: order.order_tags?.description,
     }, database);
   }
 

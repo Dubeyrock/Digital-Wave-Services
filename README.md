@@ -29,7 +29,7 @@ app/
     chat/route.ts               Answers site FAQs; optional OpenAI/Gemini fallback
     chat/faqs/route.ts          Public, active chatbot quick suggestions
     payments/
-    create-order/route.ts     Server-created Razorpay/Cashfree/Stripe orders
+    create-order/route.ts     Server-created Razorpay/Stripe orders
     verify/route.ts           Server-side payment verification and receipts
     stripe-webhook/route.ts   Signed Stripe payment confirmation and receipt email
 lib/
@@ -75,12 +75,9 @@ flowchart TD
   PriceCheck --> Fee[Calculate PPC fee from trusted minimum and ad budget]
   Fee --> Gateway{Configured provider}
   Gateway -->|Razorpay| RazorpayOrder[Razorpay Orders API]
-  Gateway -->|Cashfree| CashfreeOrder[Cashfree Orders API]
   RazorpayOrder --> RazorpayCheckout[Hosted Razorpay Checkout]
   RazorpayCheckout --> Verify[POST /api/payments/verify]
   Verify --> HMAC[Server validates HMAC signature]
-  CashfreeOrder --> CashfreeCheckout[Cashfree JS hosted checkout]
-  CashfreeCheckout --> CashfreeReturn[Provider return URL]
   StripeOrder[Stripe Checkout Session] --> StripeCheckout[Stripe-hosted Checkout]
   StripeCheckout --> StripeWebhook[POST /api/payments/stripe-webhook]
   StripeWebhook --> VerifyStripe[Verify webhook signature, order, amount, and currency]
@@ -105,17 +102,15 @@ flowchart TD
 
 ### Payment security notes
 
-- Select `razorpay`, `cashfree`, or `stripe` with `PAYMENT_PROVIDER`; keep all secret credentials in server-side environment variables.
+- Select `razorpay` or `stripe` with `PAYMENT_PROVIDER`; keep all secret credentials in server-side environment variables.
 - Prices are resolved from `lib/packages.ts` on the server. Client-provided amounts are never trusted.
 - PPC checkout accepts the monthly advertising budget, but the server calculates the management fee as the greater of the plan minimum or 12% of the budget. The budget is stored with provider order metadata and the fee is recalculated during verification. Advertising spend is not charged by this checkout.
 - The catalogue and checkout use USD. Enable and test international/USD acceptance with the selected provider before launch; account approval, available currencies, and settlement terms depend on the merchant account.
 - Razorpay order creation and signature verification happen on the server. The browser receives only the public key ID and the hosted checkout order.
-- Cashfree order creation uses server credentials and a unique idempotency key. Checkout is handed to Cashfree's hosted JS SDK.
 - Stripe Checkout is hosted by Stripe. The server calculates the amount from the trusted package catalogue, creates a one-time Checkout Session, and returns only its hosted URL. A signed Stripe webhook verifies completed payments and sends the receipt; the return URL alone never proves payment.
 - Stripe uses `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `SITE_URL`. Configure the webhook endpoint at `/api/payments/stripe-webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`; use the Stripe CLI to forward these events during local testing.
 - After server-side payment verification, a PDF receipt with the purchased package and transaction details is emailed to the customer; the configured admin contact address receives a BCC copy. Resend's idempotency key prevents duplicate sends during its 24-hour retry window. Configure `RESEND_API_KEY` and verify the `RESEND_FROM_EMAIL` identity with Resend. The PDF is a payment receipt, not a tax invoice.
 - Never collect or store card details on this site. Use HTTPS in production, verify provider webhooks server-side before fulfilling orders, persist order/payment state in a database, and configure rate limiting and monitoring before launch.
-- Cashfree return pages query Cashfree's order API server-to-server to confirm `PAID` before displaying a successful verification state. The starter does not mark orders as fulfilled.
 - Enquiries are stored in Supabase before email notification. Payment orders are recorded before checkout details are returned, then marked paid only after the provider confirms capture. If the database is unavailable, the site fails closed rather than accepting an unrecorded payment.
 - Supabase credentials are used only by server-side API routes. Row Level Security is enabled with no public table policies; never expose or commit the service-role key.
 - Use sandbox credentials and test successful, failed, and abandoned payments before switching to production.
@@ -131,7 +126,7 @@ flowchart TD
 
 ### Environment variables
 
-See `.env.example`. `RESEND_FROM_EMAIL` must be a sender identity verified with Resend. Payment providers stay disabled until a provider and its credentials are configured. Set exactly one `PAYMENT_PROVIDER`; for Stripe configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the canonical `SITE_URL` (HTTPS in production). `NEXT_PUBLIC_CASHFREE_ENV` must match `CASHFREE_ENV` (`sandbox` or `production`).
+See `.env.example`. `RESEND_FROM_EMAIL` must be a sender identity verified with Resend. Payment providers stay disabled until a provider and its credentials are configured. Set exactly one `PAYMENT_PROVIDER`; for Stripe configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the canonical `SITE_URL` (HTTPS in production). Cashfree checkout is no longer supported.
 
 #### Stripe setup and testing
 

@@ -124,7 +124,7 @@ export type StoredPaymentOrder = {
 };
 
 function isPaymentProvider(value: unknown): value is PaymentProvider {
-  return value === "razorpay" || value === "cashfree" || value === "stripe";
+  return value === "razorpay" || value === "stripe";
 }
 
 function isStoredPaymentOrder(value: unknown): value is {

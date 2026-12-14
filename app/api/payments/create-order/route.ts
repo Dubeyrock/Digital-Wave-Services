@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     : `${plan.category} ${plan.name} package.`);
 
   const provider = process.env.PAYMENT_PROVIDER?.toLowerCase();
-  if (provider !== "razorpay" && provider !== "cashfree" && provider !== "stripe") {
+  if (provider !== "razorpay" && provider !== "stripe") {
     return NextResponse.json({ message: "Secure payments are not configured yet. Please contact our team." }, { status: 503 });
   }
   const database = getSupabaseAdminClient();
@@ -209,81 +209,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "We could not safely record this order. Please try again or contact our team." }, { status: 503 });
     }
     return NextResponse.json({ provider, orderId: order.id, amount: order.amount, currency: order.currency, keyId });
-  }
-
-  if (provider === "cashfree") {
-    const clientId = process.env.CASHFREE_CLIENT_ID;
-    const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
-    if (!clientId || !clientSecret) return NextResponse.json({ message: "Secure payments are not configured yet. Please contact our team." }, { status: 503 });
-    const customerPhone = phone.replace(/\D/g, "").slice(-10);
-    if (!/^\d{10}$/.test(customerPhone)) {
-      return NextResponse.json({ message: "Please enter a valid 10-digit phone number for Cashfree checkout." }, { status: 400 });
-    }
-    const environment = process.env.CASHFREE_ENV === "production" ? "production" : "sandbox";
-    const baseUrl = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
-    const orderId = `ns_${randomUUID().replace(/-/g, "").slice(0, 24)}`;
-    const orderResponse = await fetch(`${baseUrl}/orders`, {
-      method: "POST",
-      headers: {
-        "x-api-version": "2023-08-01",
-        "x-client-id": clientId,
-        "x-client-secret": clientSecret,
-        "x-idempotency-key": randomUUID(),
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        order_id: orderId,
-        order_amount: amount,
-        order_currency: paymentCurrency,
-        customer_details: {
-          customer_id: `ns_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
-          customer_name: name,
-          customer_email: email,
-          customer_phone: customerPhone,
-        },
-        order_meta: { return_url: `${new URL(request.url).origin}/pay-now?order_id=${orderId}&package=${encodeURIComponent(plan.id)}` },
-        order_note: `${plan.category} ${plan.name} monthly package`,
-        order_tags: {
-          package_id: plan.id,
-          package_category: plan.category,
-          description: orderDescription,
-          ...(isPpc && monthlyAdBudget !== undefined ? { monthly_ad_budget_usd: monthlyAdBudget.toFixed(2) } : {}),
-        },
-      }),
-    });
-    if (!orderResponse.ok) {
-      console.error("Cashfree order creation failed", { status: orderResponse.status });
-      return NextResponse.json({ message: "The payment provider could not start checkout. Please try again." }, { status: 502 });
-    }
-    const order = (await orderResponse.json()) as { payment_session_id?: string; order_amount?: number; order_currency?: string };
-    if (!order.payment_session_id || order.order_amount !== amount || order.order_currency !== paymentCurrency) {
-      console.error("Cashfree order response did not match the requested package", { packageId: plan.id, currency: order.order_currency });
-      return NextResponse.json({ message: "The payment provider returned an unexpected order amount, currency, or checkout session." }, { status: 502 });
-    }
-    const saved = await savePendingPayment(database, {
-      provider,
-      orderId,
-      name,
-      email,
-      phone,
-      packageId: plan.id,
-      packageCategory: plan.category,
-      packageName: plan.name,
-      amountMinor: toMinorUnits(order.order_amount),
-      currency: paymentCurrency,
-      monthlyAdBudget,
-      description: orderDescription,
-    });
-    if (!saved) {
-      return NextResponse.json({ message: "We could not safely record this order. Please try again or contact our team." }, { status: 503 });
-    }
-    return NextResponse.json({
-      provider,
-      orderId,
-      amount: order.order_amount,
-      currency: paymentCurrency,
-      paymentSessionId: order.payment_session_id,
-    });
   }
 
   return NextResponse.json({ message: "Secure payments are not configured yet. Please contact our team." }, { status: 503 });

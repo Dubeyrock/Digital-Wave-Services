@@ -52,9 +52,7 @@ export async function sendPaymentReceipt(receipt: PaymentReceipt): Promise<Recei
   const safePaymentReference = escapeHtml(receipt.paymentReference);
   const providerName = receipt.provider === "razorpay"
     ? "Razorpay"
-    : receipt.provider === "cashfree"
-      ? "Cashfree"
-      : "Stripe";
+    : "Stripe";
   const safeProvider = escapeHtml(providerName);
   const safeDescription = description ? escapeHtml(description) : "";
 

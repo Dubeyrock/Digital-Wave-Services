@@ -42,7 +42,7 @@ function getFaqAnswer(message: string) {
   if (includes("receipt", "payment receipt", "invoice", "payment confirmation")) {
     return "After a payment is verified, a receipt can be emailed to the address used at checkout when receipt email delivery is configured. The receipt is not a tax invoice.";
   }
-  if (includes("payment", "razorpay", "cashfree", "checkout", "pay now")) {
+  if (includes("payment", "razorpay", "stripe", "checkout", "pay now")) {
     return "The Pay Now page accepts SEO, SMO, email marketing, and Google Ads/PPC packages. Fixed-price plans charge one month at a time; PPC charges the management fee only, while advertising spend is separate. Payments are one-time and do not auto-renew. Payment availability depends on gateway setup.";
   }
   if (includes("email marketing", "email plan", "newsletter", "email campaign")) {

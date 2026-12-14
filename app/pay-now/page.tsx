@@ -16,19 +16,15 @@ import {
 declare global {
   interface Window {
     Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-    Cashfree?: (options: { mode: "sandbox" | "production" }) => {
-      checkout: (options: { paymentSessionId: string, redirectTarget?: string }) => Promise<unknown>;
-    };
   }
 }
 
 type OrderResponse = {
-  provider: "razorpay" | "cashfree" | "stripe";
+  provider: "razorpay" | "stripe";
   orderId: string;
   amount: number;
   currency: string;
   keyId?: string;
-  paymentSessionId?: string;
   checkoutUrl?: string;
   message?: string;
 };
@@ -84,21 +80,12 @@ export default function PayNowPage() {
     if (requested && getCheckoutPackage(requested)) setPackageId(requested);
     const params = new URLSearchParams(window.location.search);
     const stripeSessionId = params.get("stripe_session_id");
-    const returnedOrderId = params.get("order_id");
     if (stripeSessionId) {
       setStatus("Confirming your payment and preparing the receipt…");
       fetch("/api/payments/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: "stripe", orderId: stripeSessionId }),
-      })
-        .then(handleVerificationResponse)
-        .catch(() => setStatus("We could not verify this payment. Please contact us before trying again."));
-    } else if (returnedOrderId) {
-      fetch("/api/payments/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: "cashfree", orderId: returnedOrderId }),
       })
         .then(handleVerificationResponse)
         .catch(() => setStatus("We could not verify this payment. Please contact us before trying again."));
@@ -179,11 +166,6 @@ export default function PayNowPage() {
           },
         });
         checkout.open();
-      } else {
-        await loadScript("https://sdk.cashfree.com/js/v3/cashfree.js");
-        if (!window.Cashfree || !result.paymentSessionId) throw new Error("Cashfree checkout did not initialise. Please try again.");
-        const cashfree = window.Cashfree({ mode: process.env.NEXT_PUBLIC_CASHFREE_ENV === "production" ? "production" : "sandbox" });
-        await cashfree.checkout({ paymentSessionId: result.paymentSessionId, redirectTarget: "_self" });
       }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Something went wrong. Please try again.");
