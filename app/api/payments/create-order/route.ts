@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getSupabaseAdminClient, savePendingPayment } from "@/lib/supabase-admin";
+import { getSupabaseAdminClient, linkPaymentProviderOrder, savePendingPayment } from "@/lib/supabase-admin";
 import {
   calculatePpcManagementFee,
   formatPrice,
@@ -9,10 +9,11 @@ import {
   toMinorUnits,
 } from "@/lib/packages";
 import { getStripeClient } from "@/lib/stripe";
+import { isPaymentProviderEnabled } from "@/lib/payment-providers";
 
 export const runtime = "nodejs";
 
-type OrderInput = { packageId?: unknown; name?: unknown; email?: unknown; phone?: unknown; description?: unknown; monthlyAdBudget?: unknown };
+type OrderInput = { packageId?: unknown; name?: unknown; email?: unknown; phone?: unknown; description?: unknown; monthlyAdBudget?: unknown; provider?: unknown };
 
 export async function POST(request: Request) {
   let input: OrderInput;
@@ -61,13 +62,34 @@ export async function POST(request: Request) {
     ? `Monthly PPC management fee for a ${formatPrice(monthlyAdBudget)} advertising budget.`
     : `${plan.category} ${plan.name} package.`);
 
-  const provider = process.env.PAYMENT_PROVIDER?.toLowerCase();
+  const provider = input.provider;
   if (provider !== "razorpay" && provider !== "stripe") {
-    return NextResponse.json({ message: "Secure payments are not configured yet. Please contact our team." }, { status: 503 });
+    return NextResponse.json({ message: "Choose an available payment method." }, { status: 400 });
+  }
+  if (!isPaymentProviderEnabled(provider)) {
+    return NextResponse.json({ message: "That payment method is not available right now. Please choose another method." }, { status: 400 });
   }
   const database = getSupabaseAdminClient();
   if (!database) {
     return NextResponse.json({ message: "Payment records are not configured yet. Please contact our team." }, { status: 503 });
+  }
+  const internalOrderId = `internal_${randomUUID()}`;
+  const internalOrderSaved = await savePendingPayment(database, {
+    provider,
+    orderId: internalOrderId,
+    name,
+    email,
+    phone,
+    packageId: plan.id,
+    packageCategory: plan.category,
+    packageName: plan.name,
+    amountMinor: toMinorUnits(amount),
+    currency: paymentCurrency,
+    monthlyAdBudget,
+    description: orderDescription,
+  });
+  if (!internalOrderSaved) {
+    return NextResponse.json({ message: "We could not safely create your order. Please try again or contact our team." }, { status: 503 });
   }
 
   if (provider === "stripe") {
@@ -126,21 +148,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ message: "Stripe returned an unexpected checkout amount, currency, or session." }, { status: 502 });
       }
 
-      const saved = await savePendingPayment(database, {
-        provider,
-        orderId: session.id,
-        name,
-        email,
-        phone,
-        packageId: plan.id,
-        packageCategory: plan.category,
-        packageName: plan.name,
-        amountMinor: session.amount_total,
-        currency: paymentCurrency,
-        monthlyAdBudget,
-        description: orderDescription,
-      });
-      if (!saved) {
+      if (!await linkPaymentProviderOrder(database, { provider, internalOrderId, providerOrderId: session.id })) {
         return NextResponse.json({ message: "We could not safely record this order. Please try again or contact our team." }, { status: 503 });
       }
 
@@ -191,21 +199,7 @@ export async function POST(request: Request) {
       console.error("Razorpay order response did not match the requested package", { packageId: plan.id, currency: order.currency });
       return NextResponse.json({ message: "The payment provider returned an unexpected order amount or currency." }, { status: 502 });
     }
-    const saved = await savePendingPayment(database, {
-      provider,
-      orderId: order.id,
-      name,
-      email,
-      phone,
-      packageId: plan.id,
-      packageCategory: plan.category,
-      packageName: plan.name,
-      amountMinor: order.amount,
-      currency: order.currency,
-      monthlyAdBudget,
-      description: orderDescription,
-    });
-    if (!saved) {
+    if (!await linkPaymentProviderOrder(database, { provider, internalOrderId, providerOrderId: order.id })) {
       return NextResponse.json({ message: "We could not safely record this order. Please try again or contact our team." }, { status: 503 });
     }
     return NextResponse.json({ provider, orderId: order.id, amount: order.amount, currency: order.currency, keyId });

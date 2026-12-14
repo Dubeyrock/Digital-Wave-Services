@@ -184,6 +184,27 @@ export async function savePendingPayment(client: SupabaseClient, payment: Pendin
   return true;
 }
 
+export async function linkPaymentProviderOrder(
+  client: SupabaseClient,
+  input: { provider: PaymentProvider; internalOrderId: string; providerOrderId: string },
+) {
+  const { data, error } = await client
+    .from("payment_orders")
+    .update({ provider_order_id: input.providerOrderId })
+    .eq("provider", input.provider)
+    .eq("provider_order_id", input.internalOrderId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) {
+    console.error("Payment provider order could not be linked", {
+      provider: input.provider,
+      code: error?.code ?? "internal_order_not_found",
+    });
+    return false;
+  }
+  return true;
+}
+
 export async function getStoredPaymentOrder(
   client: SupabaseClient,
   provider: PaymentProvider,

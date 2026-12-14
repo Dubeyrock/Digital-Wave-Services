@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import type { PaymentProvider } from "@/lib/payment-types";
 import {
   calculatePpcManagementFee,
   checkoutPackages,
@@ -29,6 +30,8 @@ type OrderResponse = {
   message?: string;
 };
 
+type PaymentMethod = { id: PaymentProvider | "paypal"; enabled: boolean; detail: string };
+
 export default function PayNowPage() {
   const [packageId, setPackageId] = useState<string>(checkoutPackages[0].id);
   const [name, setName] = useState("");
@@ -39,6 +42,9 @@ export default function PayNowPage() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [receiptDownloadUrl, setReceiptDownloadUrl] = useState("");
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [paymentMethodsLoaded, setPaymentMethodsLoaded] = useState(false);
+  const [paymentProvider, setPaymentProvider] = useState<PaymentProvider | "">("");
   const selected = getCheckoutPackage(packageId) ?? checkoutPackages[0];
   const isPpc = selected.category === "Google Ads / PPC";
   const selectedAmount = isPpc
@@ -78,6 +84,22 @@ export default function PayNowPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/payments/methods")
+      .then((response) => {
+        if (!response.ok) throw new Error("Payment methods are unavailable.");
+        return response.json() as Promise<{ methods: PaymentMethod[] }>;
+      })
+      .then(({ methods }) => {
+        if (!active) return;
+        setPaymentMethods(methods);
+        const firstEnabled = methods.find((method) => method.enabled && method.id !== "paypal");
+        if (firstEnabled && firstEnabled.id !== "paypal") setPaymentProvider(firstEnabled.id);
+        setPaymentMethodsLoaded(true);
+      })
+      .catch(() => {
+        if (active) setPaymentMethodsLoaded(true);
+      });
     const requested = new URLSearchParams(window.location.search).get("package");
     if (requested && getCheckoutPackage(requested)) setPackageId(requested);
     const params = new URLSearchParams(window.location.search);
@@ -94,6 +116,7 @@ export default function PayNowPage() {
     } else if (params.get("payment_cancelled") === "1") {
       setStatus("Checkout was cancelled. No payment confirmation was received.");
     }
+    return () => { active = false; };
   }, [handleVerificationResponse]);
 
   async function loadScript(src: string) {
@@ -113,6 +136,10 @@ export default function PayNowPage() {
       setStatus("Enter a valid monthly ad budget to calculate your PPC management fee.");
       return;
     }
+    if (!paymentProvider) {
+      setStatus("Choose an available payment method to continue.");
+      return;
+    }
     setBusy(true);
     setStatus("");
     setReceiptDownloadUrl("");
@@ -126,6 +153,7 @@ export default function PayNowPage() {
           email,
           phone,
           description,
+          provider: paymentProvider,
           ...(isPpc ? { monthlyAdBudget: Number(monthlyAdBudget) } : {}),
         }),
       });
@@ -274,14 +302,38 @@ export default function PayNowPage() {
             <label>Phone number <span className="optional">(optional)</span><input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" autoComplete="tel" maxLength={20} placeholder="+ country code and number" /></label>
             <label>Description <span className="optional">(optional)</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={200} placeholder="What should we know about your project?" rows={3} /></label>
             <section className="payment-method-selection" aria-label="Payment method">
-              <span className="payment-method-label">PAYMENT METHOD</span>
-              <div className="payment-method-choice">
-                <span className="payment-method-radio" aria-hidden="true"><span /></span>
-                <span className="payment-method-copy"><strong>Secure online payment</strong><small>Your available payment options appear in the secure checkout.</small></span>
-                <span className="payment-method-brands"><Image className="razorpay-logo" src="/razorpay.svg" alt="Razorpay" width={76} height={18} unoptimized /><span className="payment-method-divider">·</span><span className="stripe-provider">Stripe</span></span>
+              <span className="payment-method-label">4. PAYMENT METHOD</span>
+              <div className="payment-method-list" role="radiogroup" aria-label="Choose a payment gateway">
+                {paymentMethods.map((method) => {
+                  const isSelected = method.id === paymentProvider;
+                  const brand = method.id === "razorpay"
+                    ? <Image className="razorpay-logo" src="/razorpay.svg" alt="" width={85} height={20} unoptimized />
+                    : method.id === "paypal"
+                      ? <Image className="paypal-logo" src="/paypal.svg" alt="" width={78} height={24} unoptimized />
+                      : <span className="stripe-provider">Stripe</span>;
+                  return method.enabled && method.id !== "paypal" ? (
+                    <label className={`payment-method-choice${isSelected ? " is-selected" : ""}`} key={method.id}>
+                      <input type="radio" name="paymentProvider" value={method.id} checked={isSelected} onChange={() => setPaymentProvider(method.id as PaymentProvider)} />
+                      <span className="payment-method-copy"><strong>{method.id === "razorpay" ? "Razorpay" : "Stripe"}</strong></span>
+                      <span className="payment-method-detail">{method.detail}</span>
+                      <span className="payment-method-brand">{brand}</span>
+                    </label>
+                  ) : (
+                    <div className="payment-method-choice is-disabled" key={method.id} aria-disabled="true">
+                      <span className="payment-method-radio" aria-hidden="true" />
+                      <span className="payment-method-copy"><strong>{method.id === "paypal" ? "PayPal" : method.id === "razorpay" ? "Razorpay" : "Stripe"}</strong></span>
+                      <span className="payment-method-detail">{method.id === "paypal" ? "When activated" : "When activated"}</span>
+                      <span className="payment-method-brand">{brand}</span>
+                    </div>
+                  );
+                })}
+                {!paymentMethodsLoaded && <p className="payment-method-empty" aria-live="polite">Loading available payment methods…</p>}
+                {paymentMethodsLoaded && !paymentMethods.some((method) => method.enabled) && <p className="payment-method-empty" role="status">No payment methods are available right now. Please contact our team.</p>}
               </div>
             </section>
-            <button className="button button-dark pay-submit" type="submit" disabled={busy || selectedAmount === undefined}>{busy ? "Preparing secure checkout…" : <>Pay {selectedAmount === undefined ? "" : formatPrice(selectedAmount)} <Icon name="arrow" size={17} /></>}</button>
+            <div className="payment-submit-total"><span>Total</span><strong>{selectedAmount === undefined ? "—" : formatPrice(selectedAmount)}</strong></div>
+            <button className="button button-dark pay-submit" type="submit" disabled={busy || selectedAmount === undefined || !paymentMethodsLoaded || !paymentProvider}>{busy ? "Preparing secure checkout…" : <>Continue to Secure Payment <Icon name="arrow" size={17} /></>}</button>
+            <p className="payment-assurance"><span aria-hidden="true">◈</span> Secure processing · Payment verification · Email receipt</p>
             <p className="pay-status" aria-live="polite">{status}</p>
             {receiptDownloadUrl && <a className="button button-dark pay-receipt-download" href={receiptDownloadUrl} download="digital-wave-services-payment-receipt.pdf">Download PDF receipt <Icon name="arrow" size={17} /></a>}
           </form>

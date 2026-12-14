@@ -16,6 +16,7 @@ import {
   markPaymentReceiptSent,
 } from "@/lib/supabase-admin";
 import { getStripeClient } from "@/lib/stripe";
+import { isPaymentProviderEnabled } from "@/lib/payment-providers";
 
 export const runtime = "nodejs";
 
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
 
   if (provider === "stripe") {
     const stripe = getStripeClient();
-    if (process.env.PAYMENT_PROVIDER?.toLowerCase() !== "stripe" || !stripe) {
+    if (!isPaymentProviderEnabled("stripe") || !stripe) {
       return NextResponse.json({ message: "Stripe payment verification is not configured." }, { status: 503 });
     }
 
@@ -137,7 +138,7 @@ export async function POST(request: Request) {
     }
     const keyId = process.env.RAZORPAY_KEY_ID;
     const secret = process.env.RAZORPAY_KEY_SECRET;
-    if (process.env.PAYMENT_PROVIDER?.toLowerCase() !== "razorpay" || !keyId || !secret) {
+    if (!isPaymentProviderEnabled("razorpay") || !keyId || !secret) {
       return NextResponse.json({ message: "Payment verification is not configured." }, { status: 503 });
     }
     const expected = createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest();
