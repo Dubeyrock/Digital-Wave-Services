@@ -44,6 +44,8 @@ export default function PayNowPage() {
   const selectedAmount = isPpc
     ? calculatePpcManagementFee(selected, Number(monthlyAdBudget))
     : selected.price;
+  const parsedAdBudget = Number(monthlyAdBudget);
+  const hasValidAdBudget = Number.isFinite(parsedAdBudget) && parsedAdBudget > 0;
 
   useEffect(() => () => {
     if (receiptDownloadUrl) URL.revokeObjectURL(receiptDownloadUrl);
@@ -199,6 +201,49 @@ export default function PayNowPage() {
             <span className="payment-heading-rule" />
           </div>
           <form className="payment-form" onSubmit={handleSubmit}>
+            <section className="payment-order-summary" aria-labelledby="payment-order-summary-title">
+              <div className="payment-order-summary-heading">
+                <div>
+                  <span className="payment-order-summary-eyebrow">REVIEW BEFORE PAYMENT</span>
+                  <h3 id="payment-order-summary-title">Order summary</h3>
+                </div>
+                <span className="payment-order-summary-secure">Secure checkout</span>
+              </div>
+              <div className="payment-order-product">
+                <span className="payment-order-category">{selected.category}</span>
+                <strong>{selected.name}</strong>
+                <ul>
+                  {selected.features.slice(0, 3).map((feature) => <li key={feature}>{feature}</li>)}
+                </ul>
+              </div>
+              <dl className="payment-order-details">
+                <div>
+                  <dt>Billing</dt>
+                  <dd>One-time payment · one month of service</dd>
+                </div>
+                {isPpc && (
+                  <div>
+                    <dt>Monthly ad budget</dt>
+                    <dd>{hasValidAdBudget ? formatPrice(parsedAdBudget) : "Enter a valid budget"}</dd>
+                  </div>
+                )}
+                {description.trim() && (
+                  <div>
+                    <dt>Project note</dt>
+                    <dd>{description.trim()}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="payment-order-total">
+                <span>{isPpc ? "Management fee due today" : "Total due today"}</span>
+                <strong>{selectedAmount === undefined ? "—" : formatPrice(selectedAmount)}</strong>
+              </div>
+              <p className="payment-order-note">
+                {isPpc
+                  ? "Advertising spend is paid separately and is not included. Taxes may apply."
+                  : `Taxes may apply. This payment does not auto-renew.${selected.category === "SEO" ? " SEO plans have a six-month minimum engagement." : ""}`}
+              </p>
+            </section>
             <label>Package
               <select value={packageId} onChange={(event) => setPackageId(event.target.value)}>
                 {checkoutPackages.map((plan) => (
@@ -224,18 +269,18 @@ export default function PayNowPage() {
                 <small className="amount-help">The management fee is the listed minimum or 12% of this budget, whichever is higher. Ad spend is not charged here.</small>
               </label>
             )}
-            <label>Amount
-              <span className="payment-amount-field"><span aria-hidden="true">$</span><input aria-label="Amount" readOnly value={selectedAmount === undefined ? "" : selectedAmount.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: selectedAmount % 1 === 0 ? 0 : 2 })} /></span>
-              <small className="amount-help">
-                {isPpc
-                  ? "One-time payment for the management fee only. Advertising spend and taxes are extra."
-                  : `One-time payment for one month of ${selected.category} service. ${selected.category === "SEO" ? "SEO plans have a six-month minimum. " : ""}This plan does not auto-renew; taxes are extra.`}
-              </small>
-            </label>
             <label>Full name<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required maxLength={100} placeholder="Your name" /></label>
             <label>Email address<input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" required maxLength={254} placeholder="you@company.com" /><small className="amount-help">Your receipt will be sent here after payment is verified.</small></label>
             <label>Phone number <span className="optional">(optional)</span><input value={phone} onChange={(event) => setPhone(event.target.value)} type="tel" autoComplete="tel" maxLength={20} placeholder="+ country code and number" /></label>
             <label>Description <span className="optional">(optional)</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={200} placeholder="What should we know about your project?" rows={3} /></label>
+            <section className="payment-method-selection" aria-label="Payment method">
+              <span className="payment-method-label">PAYMENT METHOD</span>
+              <div className="payment-method-choice">
+                <span className="payment-method-radio" aria-hidden="true"><span /></span>
+                <span className="payment-method-copy"><strong>Secure online payment</strong><small>Your available payment options appear in the secure checkout.</small></span>
+                <span className="payment-method-brands"><Image className="razorpay-logo" src="/razorpay.svg" alt="Razorpay" width={76} height={18} unoptimized /><span className="payment-method-divider">·</span><span className="stripe-provider">Stripe</span></span>
+              </div>
+            </section>
             <button className="button button-dark pay-submit" type="submit" disabled={busy || selectedAmount === undefined}>{busy ? "Preparing secure checkout…" : <>Pay {selectedAmount === undefined ? "" : formatPrice(selectedAmount)} <Icon name="arrow" size={17} /></>}</button>
             <p className="pay-status" aria-live="polite">{status}</p>
             {receiptDownloadUrl && <a className="button button-dark pay-receipt-download" href={receiptDownloadUrl} download="digital-wave-services-payment-receipt.pdf">Download PDF receipt <Icon name="arrow" size={17} /></a>}
