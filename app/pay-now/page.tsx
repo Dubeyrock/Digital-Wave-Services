@@ -213,6 +213,15 @@ export default function PayNowPage() {
           <span className="eyebrow">CLIENT PAYMENT PORTAL</span>
           <h1 id="payment-intro-title">Good work<br />starts <em>here.</em></h1>
           <p className="payment-intro-copy">Complete payment for your selected monthly service plan. Our team will be in touch to get your campaign moving.</p>
+          <figure className="payment-illustration">
+            <Image
+              src="/payment-illustration.png"
+              alt="Secure online payment on a phone, protected by a shield, with a bank card and contactless terminal"
+              width={1183}
+              height={800}
+              priority
+            />
+          </figure>
           <div className="payment-includes">
             <span className="payment-includes-label">{selected.name} includes</span>
             <ul>{selected.features.slice(0, 3).map((feature) => <li key={feature}><Icon name="check" size={15} />{feature}</li>)}</ul>
