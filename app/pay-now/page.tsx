@@ -349,7 +349,17 @@ export default function PayNowPage() {
           <div className="payment-provider-note"><span className="payment-lock" aria-hidden="true">⌑</span><p><strong>Secure payment processing</strong><br />Contact, package, and (for PPC) ad-budget details are sent to the configured provider to create your order. Card details stay with them; we never store card data.</p><span className="payment-provider-names"><Image className="razorpay-logo" src="/razorpay.svg" alt="Razorpay" width={95} height={20} unoptimized /><i aria-hidden="true">·</i><span className="stripe-provider">Stripe</span><i aria-hidden="true">·</i><span className="paypal-provider"><Image className="paypal-logo" src="/paypal.svg" alt="PayPal" width={80} height={25} unoptimized /><span className="paypal-coming-soon">Coming soon</span></span></span></div>
         </section>
       </div>
-      <footer className="pay-footer"><Link href="/#contact">Questions? Get in touch</Link><span>Secure checkout · Digital Wave Services</span></footer>
+      <footer className="pay-footer">
+        <div className="pay-footer-links">
+          <Link href="/#contact">Questions? Get in touch</Link>
+          <nav className="pay-footer-legal" aria-label="Legal information">
+            <Link href="/privacy-policy">Privacy Policy</Link>
+            <Link href="/refund-policy">Refund Policy</Link>
+            <Link href="/terms-and-conditions">Terms &amp; Conditions</Link>
+          </nav>
+        </div>
+        <span>Secure checkout · Digital Wave Services</span>
+      </footer>
     </main>
   );
 }

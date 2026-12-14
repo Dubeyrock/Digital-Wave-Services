@@ -487,6 +487,10 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .payment-provider-names i { color: #c58b72; font-style: normal; }
 .pay-footer { display: flex; justify-content: space-between; padding: 18px max(48px, calc((100% - 1192px)/2)); border-top: 1px solid #dedfd7; color: #7e887f; font-size: 9px; }
 .pay-footer a { color: #526784; }
+.pay-footer-links, .pay-footer-legal { display: flex; align-items: center; }
+.pay-footer-links { gap: 24px; }
+.pay-footer-legal { flex-wrap: wrap; gap: 14px; }
+.pay-footer-legal a { color: inherit; }
 
 /* Policies */
 .policy-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
@@ -658,6 +662,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .pay-submit { padding-inline: 15px; font-size: 11px; }
   .payment-provider-names { flex-wrap: wrap; gap: 8px; }
   .pay-footer { flex-wrap: wrap; gap: 10px 15px; padding-bottom: max(18px, env(safe-area-inset-bottom)); font-size: 8px; }
+  .pay-footer-links { width: 100%; align-items: flex-start; flex-direction: column; gap: 11px; }
+  .pay-footer-legal { gap: 9px 14px; }
   .policy-main { padding-top: 25px; padding-bottom: 42px; }
   .policy-document { padding: 23px 18px; }
   .policy-footer { width: calc(100% - 32px); }
